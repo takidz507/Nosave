@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NoSave — Watch without saving</title>
+<meta name="description" content="Share a video by link. The viewer watches live peer-to-peer, comments on timestamps, requests edits and rates — without saving the file.">
+<style>
+  :root{
+    --bg1:#080e18; --bg2:#100a20; --card:#182234; --card2:#1c2940;
+    --line:#344862; --text:#ffffff; --muted:#a5b6c9;
+    --emerald:#37e0a0; --emerald-dark:#06251a; --violet:#966eff;
+    --yellow:#ffd166; --red:#dc2846; --radius:22px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+    color:var(--text); min-height:100dvh;
+    background:
+      radial-gradient(560px 420px at 92% -60px, rgba(55,224,160,.28), transparent 65%),
+      radial-gradient(560px 480px at -80px 105%, rgba(150,110,255,.30), transparent 65%),
+      linear-gradient(165deg,var(--bg1),var(--bg2));
+    padding:22px 16px 40px;
+  }
+  .wrap{max-width:560px;margin:0 auto}
+  .logo{font-size:44px;font-weight:800;letter-spacing:-.5px;margin:14px 0 2px}
+  .logo span{color:var(--emerald)}
+  .tagline{color:var(--muted);font-size:16px;margin:0 0 26px}
+  .card{background:rgba(24,34,52,.92);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .card h2{margin:0 0 6px;font-size:26px}
+  .card p{color:var(--muted);margin:0 0 16px;line-height:1.45}
+  .btn{display:inline-block;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:16px;
+       padding:14px 22px;border-radius:14px;background:var(--emerald);color:var(--emerald-dark)}
+  .btn:active{transform:scale(.98)}
+  .btn.violet{background:var(--violet);color:#fff}
+  .btn.ghost{background:#243450;color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.wide{width:100%}
+  input[type=text],textarea{
+    width:100%;font:inherit;color:#fff;background:#0a101a;border:1px solid var(--line);
+    border-radius:12px;padding:14px;margin-bottom:12px;outline:none}
+  input[type=text]:focus,textarea:focus{border-color:var(--emerald)}
+  textarea{resize:vertical;min-height:52px}
+  .hidden{display:none !important}
+  .status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:14px;margin:10px 0}
+  .dot{width:11px;height:11px;border-radius:50%;background:#5a6b80;flex:none}
+  .dot.ok{background:var(--emerald);box-shadow:0 0 10px rgba(55,224,160,.8)}
+  .dot.warn{background:var(--yellow)}
+  .dot.err{background:var(--red)}
+  video{width:100%;border-radius:16px;background:#000;display:block;aspect-ratio:16/9;object-fit:contain}
+  .video-shell{position:relative}
+  .badge{position:absolute;top:12px;right:12px;background:var(--red);color:#fff;font-weight:800;
+         font-size:13px;padding:6px 14px;border-radius:99px;letter-spacing:.5px}
+  .badge.ver{background:rgba(0,0,0,.65);color:var(--emerald);letter-spacing:0}
+  .watermark{position:absolute;left:12px;bottom:10px;color:rgba(255,255,255,.55);
+             font-size:12px;font-weight:700;pointer-events:none;text-shadow:0 1px 4px #000}
+  .tap-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+            background:rgba(0,0,0,.45);border-radius:16px;cursor:pointer;border:0;width:100%}
+  .tap-play .circle{width:84px;height:84px;border-radius:50%;background:#fff;color:#0a3c32;
+            display:flex;align-items:center;justify-content:center;font-size:34px;padding-left:6px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:0;cursor:pointer;font:inherit;font-size:14px;padding:10px 16px;border-radius:99px;
+        background:#243450;color:#fff}
+  .chip.on{background:var(--emerald);color:var(--emerald-dark);font-weight:700}
+  .chip.on.violet{background:var(--violet);color:#fff}
+  .label{font-weight:700;font-size:17px;margin:0 0 10px}
+  .note{color:var(--muted);font-size:13px;line-height:1.5}
+  .warn-note{color:var(--yellow);font-size:13.5px;line-height:1.5}
+  .linkbox{display:flex;gap:8px}
+  .linkbox input{margin:0;flex:1;min-width:0}
+  .row{display:flex;gap:10px}
+  .row .btn{flex:1}
+  .feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .feed li{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45;word-break:break-word}
+  .feed .t{color:var(--emerald);font-weight:800;font-variant-numeric:tabular-nums}
+  .feed .kind{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+              padding:3px 9px;border-radius:99px;margin-left:8px;vertical-align:2px}
+  .kind.comment{background:#243450;color:#cfe0f2}
+  .kind.edit{background:rgba(150,110,255,.25);color:#cdb8ff}
+  .kind.rating{background:rgba(55,224,160,.18);color:var(--emerald)}
+  .empty{color:var(--muted);font-size:14px}
+  .rate-row{display:flex;gap:10px}
+  .rate-row .btn{flex:1;padding:17px;font-size:18px}
+  .rate-row .btn.picked{outline:3px solid #fff;outline-offset:2px}
+  .timebar{display:flex;justify-content:space-between;color:var(--muted);font-size:13.5px;
+           margin:10px 2px 0;font-variant-numeric:tabular-nums}
+  .footer{text-align:center;color:var(--muted);font-size:13px;margin-top:26px;line-height:1.6}
+  .file-name{font-weight:700;font-size:18px;margin:14px 0 2px;word-break:break-word}
+  @media (max-width:420px){ .logo{font-size:38px} .card h2{font-size:23px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ START ============ -->
+  <section id="screen-start">
+    <div class="logo">No<span>Save</span></div>
+    <p class="tagline">Watch without saving</p>
+
+    <div class="card">
+      <h2>I am the sender</h2>
+      <p>Pick a video, choose quality, get a protected link. The video stays on your device and streams directly to the viewer.</p>
+      <button class="btn" id="btn-be-sender">Create link</button>
+    </div>
+
+    <div class="card">
+      <h2>I am the receiver</h2>
+      <p>Paste the link you received</p>
+      <input type="text" id="join-input" placeholder="nosave link or code" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn violet" id="btn-be-receiver">Join viewing</button>
+    </div>
+
+    <p class="footer">No account needed<br>Video travels peer-to-peer — it is never uploaded to a server.</p>
+  </section>
+
+  <!-- ============ SENDER ============ -->
+  <section id="screen-sender" class="hidden">
+    <div class="logo">No<span>Save</span></div>
+    <p class="tagline">Your videos stay with you, always</p>
+
+    <div class="status"><span class="dot" id="sender-dot"></span><span id="sender-status">Starting…</span></div>
+
+    <div class="card">
+      <p class="label">1 · Pick your video</p>
+      <input type="file" id="file-input" accept="video/*" class="hidden">
+      <button class="btn wide" id="btn-pick">Choose video file</button>
+      <div class="video-shell hidden" id="sender-video-shell" style="margin-top:16px">
+        <video id="sender-video" controls playsinline></video>
+        <span class="badge ver">V1</span>
+      </div>
+      <div class="file-name hidden" id="file-name"></div>
+      <p class="note hidden" id="sender-play-note">Press play — the viewer sees exactly what plays here, live. Pause here and their picture freezes too.</p>
+      <p class="warn-note hidden" id="capture-warning"></p>
+    </div>
+
+    <div class="card">
+      <p class="label">Send quality</p>
+      <div class="chips" id="quality-chips">
+        <button class="chip" data-quality="full">Full</button>
+        <button class="chip on" data-quality="light">Light</button>
+        <button class="chip" data-quality="heavy">Heavy</button>
+      </div>
+      <p class="note" style="margin-top:10px">Light / Heavy cap the stream bitrate so it survives weak upload speeds. Full sends the best quality your connection allows.</p>
+      <p class="label" style="margin-top:18px">Watch mode</p>
+      <div class="chips" id="mode-chips">
+        <button class="chip on violet" data-mode="live">Live</button>
+        <button class="chip" data-mode="normal">Normal link</button>
+      </div>
+      <p class="note" style="margin-top:10px" id="mode-note">Live: you play, they watch in the same moment, comments appear instantly.</p>
+    </div>
+
+    <div class="card">
+      <p class="label">2 · Send this link</p>
+      <div class="linkbox">
+        <input type="text" id="share-link" readonly placeholder="Creating your link…">
+        <button class="btn" id="btn-copy" disabled>Copy</button>
+      </div>
+      <p class="note" style="margin-top:10px">Keep this page open and the video playing while they watch. If you close it, the link dies — the video only exists on your device.</p>
+      <div class="status"><span class="dot" id="viewer-dot"></span><span id="viewer-status">No viewer yet</span></div>
+    </div>
+
+    <div class="card">
+      <p class="label">Comments, edit requests &amp; ratings</p>
+      <ul class="feed" id="sender-feed"></ul>
+      <p class="empty" id="sender-feed-empty">Nothing yet — feedback from your viewer will appear here live.</p>
+    </div>
+
+    <button class="btn ghost wide" data-back>Back</button>
+  </section>
+
+  <!-- ============ RECEIVER ============ -->
+  <section id="screen-receiver" class="hidden">
+    <div class="logo" style="font-size:34px">Protected <span>viewing</span></div>
+    <p class="tagline" style="color:var(--yellow);font-size:14px">No download · No saving · Watermarked</p>
+
+    <div class="status"><span class="dot" id="receiver-dot"></span><span id="receiver-status">Connecting…</span></div>
+
+    <div class="video-shell">
+      <video id="receiver-video" autoplay playsinline disablepictureinpicture
+             controlslist="nodownload noremoteplayback"></video>
+      <span class="badge hidden" id="live-badge">LIVE</span>
+      <span class="watermark">NoSave · protected viewing</span>
+      <button class="tap-play hidden" id="tap-play" aria-label="Play"><span class="circle">▶</span></button>
+    </div>
+    <div class="timebar"><span id="receiver-time">00:00</span><span id="receiver-state">Waiting for the sender…</span></div>
+
+    <div class="card" style="margin-top:16px">
+      <p class="label" style="color:var(--emerald)" id="comment-label">Comment at 00:00</p>
+      <textarea id="comment-input" placeholder="Write your comment..." maxlength="500"></textarea>
+      <div class="row">
+        <button class="btn" id="btn-comment">Send comment</button>
+        <button class="btn ghost" id="btn-edit">Request edit</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="label">Feedback</p>
+      <ul class="feed" id="receiver-feed"></ul>
+      <p class="empty" id="receiver-feed-empty">Your comments and edit requests will show here.</p>
+    </div>
+
+    <div class="rate-row">
+      <button class="btn" id="btn-good">Good</button>
+      <button class="btn ghost" id="btn-bad">Bad</button>
+    </div>
+
+    <p class="note" style="margin-top:16px">Honest note: NoSave gives you no file and no download button, and the stream comes straight from the sender's device. A web page cannot block screenshots or filming the screen with another phone — that protection needs the Android app (FLAG_SECURE), planned next.</p>
+    <button class="btn ghost wide" data-back style="margin-top:8px">Back</button>
+  </section>
+
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+/* ================= NoSave MVP v0.1 =================
+   Sender picks a video file -> gets a link (#join=CODE).
+   Receiver opens the link -> data connection to sender ->
+   sender calls back with captureStream() of its <video>.
+   Video is peer-to-peer (WebRTC); only signaling goes
+   through the free PeerJS cloud broker. Comments, edit
+   requests and ratings travel on the data connection. */
+
+var PEER_CONFIG = {
+  config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]}
+  /* No TURN server in the MVP: on some strict NATs / mobile
+     networks the direct connection can fail. See README. */
+};
+
+var QUALITY = {
+  full:  { maxBitrate: 0,       scale: 1   },
+  light: { maxBitrate: 800000,  scale: 1.5 },
+  heavy: { maxBitrate: 250000,  scale: 2.5 }
+};
+
+function $(id){ return document.getElementById(id); }
+function fmt(t){
+  if (!isFinite(t) || t < 0) t = 0;
+  var m = Math.floor(t/60), s = Math.floor(t%60);
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+}
+function show(screen){
+  ['start','sender','receiver'].forEach(function(n){
+    $('screen-'+n).classList.toggle('hidden', n !== screen);
+  });
+  window.scrollTo(0,0);
+}
+function setStatus(dotId, textId, state, text){
+  var d = $(dotId); d.className = 'dot' + (state ? ' '+state : '');
+  $(textId).textContent = text;
+}
+function addFeed(listId, emptyId, kind, text, t){
+  var li = document.createElement('li');
+  var ts = document.createElement('span'); ts.className='t'; ts.textContent = fmt(t);
+  var badge = document.createElement('span'); badge.className='kind '+kind;
+  badge.textContent = kind === 'edit' ? 'edit request' : kind;
+  li.appendChild(ts); li.appendChild(badge);
+  li.appendChild(document.createElement('br'));
+  li.appendChild(document.createTextNode(text));
+  var list = $(listId);
+  list.insertBefore(li, list.firstChild);
+  $(emptyId).classList.add('hidden');
+}
+function randomCode(){
+  var chars = 'abcdefghjkmnpqrstuvwxyz23456789', out = '';
+  for (var i=0;i<8;i++) out += chars[Math.floor(Math.random()*chars.length)];
+  return 'nosave-' + out;
+}
+function parseJoinCode(raw){
+  if (!raw) return null;
+  raw = raw.trim();
+  var m = raw.match(/join=([A-Za-z0-9-]+)/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9-]{4,}$/.test(raw)) return raw.indexOf('nosave-') === 0 ? raw : 'nosave-' + raw;
+  return null;
+}
+document.querySelectorAll('[data-back]').forEach(function(b){
+  b.addEventListener('click', function(){ location.hash=''; location.reload(); });
+});
+
+/* ================= SENDER ================= */
+var sender = {
+  peer:null, stream:null, quality:'light', mode:'live',
+  conns:{}, calls:{}, fileName:''
+};
+
+function startSender(){
+  show('sender');
+  if (typeof Peer === 'undefined'){
+    setStatus('sender-dot','sender-status','err','Could not load PeerJS (no internet?). Check your connection and reload.');
+    return;
+  }
+  var id = randomCode();
+  sender.peer = new Peer(id, PEER_CONFIG);
+
+  sender.peer.on('open', function(myId){
+    var link = location.href.split('#')[0] + '#join=' + myId;
+    $('share-link').value = link;
+    $('btn-copy').disabled = false;
+    setStatus('sender-dot','sender-status','ok','Your link is ready — pick a video and send the link.');
+  });
+  sender.peer.on('error', function(err){
+    if (err.type === 'unavailable-id'){ /* code collision: retry once with a new code */
+      sender.peer.destroy(); startSender(); return;
+    }
+    setStatus('sender-dot','sender-status','err','Connection problem ('+err.type+'). Reload the page to get a fresh link.');
+  });
+  sender.peer.on('disconnected', function(){
+    setStatus('sender-dot','sender-status','warn','Signaling disconnected — trying to reconnect…');
+    try { sender.peer.reconnect(); } catch(e){}
+  });
+
+  /* Receiver knocks on the data connection first; we call back with media. */
+  sender.peer.on('connection', function(conn){
+    sender.conns[conn.peer] = conn;
+    conn.on('open', function(){
+      setStatus('viewer-dot','viewer-status','ok','Viewer connected — sending your video…');
+      conn.send({ type:'welcome', fileName:sender.fileName, mode:sender.mode });
+      callReceiver(conn.peer);
+    });
+    conn.on('data', function(msg){ onSenderData(msg); });
+    conn.on('close', function(){
+      delete sender.conns[conn.peer];
+      if (sender.calls[conn.peer]){ sender.calls[conn.peer].close(); delete sender.calls[conn.peer]; }
+      if (Object.keys(sender.conns).length === 0)
+        setStatus('viewer-dot','viewer-status','','Viewer left. The link still works for the next viewer.');
+    });
+  });
+
+  /* Broadcast our playback position every second so the
+     receiver can stamp comments with the real video time. */
+  setInterval(function(){
+    var v = $('sender-video');
+    var msg = { type:'time', t: v.currentTime || 0, playing: !v.paused && !v.ended };
+    Object.keys(sender.conns).forEach(function(k){
+      var c = sender.conns[k]; if (c.open) c.send(msg);
+    });
+  }, 1000);
+}
+
+function callReceiver(peerId){
+  if (!sender.stream){
+    setStatus('viewer-dot','viewer-status','warn','Viewer is waiting — pick a video file to start the stream.');
+    return;
+  }
+  if (sender.calls[peerId]) return;
+  var call = sender.peer.call(peerId, sender.stream);
+  sender.calls[peerId] = call;
+  applyQuality(call);
+  call.on('close', function(){ delete sender.calls[peerId]; });
+  call.on('error', function(){
+    setStatus('viewer-dot','viewer-status','err','Stream to viewer failed (network/NAT). Ask them to reload the link.');
+  });
+}
+function callAllWaiting(){
+  Object.keys(sender.conns).forEach(callReceiver);
+}
+
+function applyQuality(call){
+  var q = QUALITY[sender.quality];
+  try {
+    var pc = call.peerConnection;
+    if (!pc || !pc.getSenders) return;
+    pc.getSenders().forEach(function(s){
+      if (!s.track || s.track.kind !== 'video' || !s.getParameters) return;
+      var params = s.getParameters();
+      if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+      if (q.maxBitrate) params.encodings[0].maxBitrate = q.maxBitrate;
+      else delete params.encodings[0].maxBitrate;
+      params.encodings[0].scaleResolutionDownBy = q.scale;
+      s.setParameters(params).catch(function(){});
+    });
+  } catch(e){ /* setParameters unsupported: stream still works at default quality */ }
+}
+
+function onSenderData(msg){
+  if (!msg || !msg.type) return;
+  if (msg.type === 'comment') addFeed('sender-feed','sender-feed-empty','comment', String(msg.text||''), msg.t);
+  else if (msg.type === 'edit') addFeed('sender-feed','sender-feed-empty','edit', String(msg.text||''), msg.t);
+  else if (msg.type === 'rating')
+    addFeed('sender-feed','sender-feed-empty','rating', msg.value === 'good' ? 'Rated: Good' : 'Rated: Bad', msg.t);
+}
+
+$('btn-pick').addEventListener('click', function(){ $('file-input').click(); });
+$('file-input').addEventListener('change', function(){
+  var file = this.files && this.files[0];
+  if (!file) return;
+  var v = $('sender-video');
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.src = URL.createObjectURL(file);
+  sender.fileName = file.name;
+  $('sender-video-shell').classList.remove('hidden');
+  $('file-name').textContent = file.name;
+  $('file-name').classList.remove('hidden');
+  $('sender-play-note').classList.remove('hidden');
+  $('btn-pick').textContent = 'Choose a different video';
+
+  var capture = v.captureStream || v.mozCaptureStream;
+  if (!capture){
+    var w = $('capture-warning');
+    w.textContent = 'This browser cannot capture a video element as a stream (captureStream unsupported — happens on some mobile browsers). Try Chrome on Android or a desktop browser to send.';
+    w.classList.remove('hidden');
+    sender.stream = null;
+    return;
+  }
+  $('capture-warning').classList.add('hidden');
+  /* captureStream needs the media loaded; grab it once metadata is ready,
+     and refresh it on play so audio tracks are included. */
+  function grab(){
+    try { sender.stream = capture.call(v); callAllWaiting(); }
+    catch(e){
+      var w = $('capture-warning');
+      w.textContent = 'Could not capture this video as a stream in this browser. Try Chrome on Android or a desktop browser.';
+      w.classList.remove('hidden');
+    }
+  }
+  if (v.readyState >= 1) grab(); else v.addEventListener('loadedmetadata', grab, { once:true });
+  v.addEventListener('play', grab);
+});
+
+$('quality-chips').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-quality]'); if (!btn) return;
+  sender.quality = btn.dataset.quality;
+  this.querySelectorAll('.chip').forEach(function(c){ c.classList.toggle('on', c === btn); });
+  Object.keys(sender.calls).forEach(function(k){ applyQuality(sender.calls[k]); });
+});
+$('mode-chips').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-mode]'); if (!btn) return;
+  sender.mode = btn.dataset.mode;
+  this.querySelectorAll('.chip').forEach(function(c){ c.classList.toggle('on', c === btn); });
+  $('mode-note').textContent = sender.mode === 'live'
+    ? 'Live: you play, they watch in the same moment, comments appear instantly.'
+    : 'Normal link (MVP): for now this is the same live stream — the viewer watches while you keep this page open and playing. On-demand playback without you online comes later.';
+  Object.keys(sender.conns).forEach(function(k){
+    var c = sender.conns[k]; if (c.open) c.send({ type:'mode', mode:sender.mode });
+  });
+});
+$('btn-copy').addEventListener('click', function(){
+  var input = $('share-link');
+  function done(){ $('btn-copy').textContent='Copied'; setTimeout(function(){ $('btn-copy').textContent='Copy'; },1600); }
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(input.value).then(done, function(){ input.select(); document.execCommand('copy'); done(); });
+  else { input.select(); document.execCommand('copy'); done(); }
+});
+
+/* ================= RECEIVER ================= */
+var receiver = { peer:null, conn:null, senderTime:0, hasSenderTime:false, mode:'live' };
+
+function startReceiver(code){
+  show('receiver');
+  /* No saving affordances: no context menu, no drag, no PiP. */
+  var v = $('receiver-video');
+  v.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  v.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  document.addEventListener('contextmenu', function(e){
+    if (!$('screen-receiver').classList.contains('hidden')) e.preventDefault();
+  });
+
+  if (typeof Peer === 'undefined'){
+    setStatus('receiver-dot','receiver-status','err','Could not load PeerJS (no internet?). Check your connection and reload.');
+    return;
+  }
+  receiver.peer = new Peer(PEER_CONFIG);
+
+  receiver.peer.on('open', function(){
+    setStatus('receiver-dot','receiver-status','warn','Knocking on the sender…');
+    var conn = receiver.peer.connect(code, { reliable:true });
+    receiver.conn = conn;
+    conn.on('open', function(){
+      setStatus('receiver-dot','receiver-status','ok','Connected to the sender — waiting for the video stream…');
+      conn.send({ type:'hello' });
+    });
+    conn.on('data', onReceiverData);
+    conn.on('close', function(){
+      setStatus('receiver-dot','receiver-status','err','Sender disconnected. Ask them to reopen NoSave and send a fresh link.');
+      $('receiver-state').textContent = 'Disconnected';
+      $('live-badge').classList.add('hidden');
+    });
+    conn.on('error', function(){
+      setStatus('receiver-dot','receiver-status','err','Data connection failed. Reload to try again.');
+    });
+  });
+
+  receiver.peer.on('call', function(call){
+    call.answer(); /* receive-only: we send no stream back */
+    call.on('stream', function(stream){
+      v.srcObject = stream;
+      $('live-badge').classList.remove('hidden');
+      $('receiver-state').textContent = 'Live from the sender';
+      setStatus('receiver-dot','receiver-status','ok','Watching live — comment, request edits, rate.');
+      tryPlay();
+    });
+    call.on('close', function(){
+      $('live-badge').classList.add('hidden');
+      $('receiver-state').textContent = 'Stream ended';
+    });
+  });
+
+  receiver.peer.on('error', function(err){
+    if (err.type === 'peer-unavailable')
+      setStatus('receiver-dot','receiver-status','err','Sender not found. The link may be old, or the sender closed the page. Ask for a fresh link.');
+    else
+      setStatus('receiver-dot','receiver-status','err','Connection problem ('+err.type+'). Reload to try again.');
+  });
+
+  function tryPlay(){
+    var p = v.play();
+    if (p && p.catch) p.catch(function(){ $('tap-play').classList.remove('hidden'); });
+  }
+  $('tap-play').addEventListener('click', function(){
+    $('tap-play').classList.add('hidden'); v.play();
+  });
+  v.addEventListener('click', function(){
+    if (v.paused) v.play(); else v.pause();
+  });
+
+  /* Comment clock: prefer the sender's real position (broadcast
+     every second); fall back to the stream's own currentTime. */
+  setInterval(function(){
+    var t = receiver.hasSenderTime ? receiver.senderTime : (v.currentTime || 0);
+    $('receiver-time').textContent = fmt(t);
+    $('comment-label').textContent = 'Comment at ' + fmt(t);
+  }, 500);
+}
+
+function receiverNow(){
+  return receiver.hasSenderTime ? receiver.senderTime : ($('receiver-video').currentTime || 0);
+}
+function onReceiverData(msg){
+  if (!msg || !msg.type) return;
+  if (msg.type === 'time'){
+    receiver.senderTime = msg.t; receiver.hasSenderTime = true;
+    if (!$('live-badge').classList.contains('hidden'))
+      $('receiver-state').textContent = msg.playing ? 'Live from the sender' : 'Sender paused';
+  } else if (msg.type === 'welcome' || msg.type === 'mode'){
+    if (msg.mode) receiver.mode = msg.mode;
+  }
+}
+function sendFeedback(kind){
+  var input = $('comment-input');
+  var text = input.value.trim();
+  if (!text){ input.focus(); return; }
+  var t = receiverNow();
+  if (receiver.conn && receiver.conn.open)
+    receiver.conn.send({ type:kind, text:text, t:t });
+  else
+    setStatus('receiver-dot','receiver-status','warn','Not connected yet — your text is kept, send again once connected.');
+  addFeed('receiver-feed','receiver-feed-empty',kind,text,t);
+  input.value = '';
+}
+$('btn-comment').addEventListener('click', function(){ sendFeedback('comment'); });
+$('btn-edit').addEventListener('click', function(){ sendFeedback('edit'); });
+function rate(value, btn){
+  var t = receiverNow();
+  if (receiver.conn && receiver.conn.open)
+    receiver.conn.send({ type:'rating', value:value, t:t });
+  $('btn-good').classList.toggle('picked', value === 'good');
+  $('btn-bad').classList.toggle('picked', value === 'bad');
+  addFeed('receiver-feed','receiver-feed-empty','rating', value === 'good' ? 'You rated: Good' : 'You rated: Bad', t);
+}
+$('btn-good').addEventListener('click', function(){ rate('good', this); });
+$('btn-bad').addEventListener('click', function(){ rate('bad', this); });
+
+/* ================= ENTRY ================= */
+$('btn-be-sender').addEventListener('click', startSender);
+$('btn-be-receiver').addEventListener('click', function(){
+  var code = parseJoinCode($('join-input').value);
+  if (!code){
+    $('join-input').focus();
+    $('join-input').placeholder = 'Paste a valid NoSave link or code';
+    return;
+  }
+  location.hash = 'join=' + code;
+  startReceiver(code);
+});
+$('join-input').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') $('btn-be-receiver').click();
+});
+
+/* Opening a shared link goes straight to the receiver screen. */
+var initialCode = parseJoinCode(location.hash);
+if (initialCode) startReceiver(initialCode);
+</script>
+</body>
+</html>
